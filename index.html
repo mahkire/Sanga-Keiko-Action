@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>山河道場 申し合い稽古</title>
+    <style>
+body{
+    font-family:system-ui,sans-serif;
+    background:#f5f1e8;
+    color:#222538;
+    margin:0;
+}
+.container{
+    --gap:clamp(6px,.55vw,9px);
+    display:grid;
+    gap:var(--gap);
+    padding:var(--gap);
+    margin-inline:auto;
+    box-sizing:border-box;
+}
+.container > *{min-width:0}
+button{
+    padding:10px 18px;
+    margin:5px;
+    cursor:pointer;
+}
+
+#status{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:4px var(--gap);
+    font-variant-numeric:tabular-nums;
+}
+.statCard{
+    --accent:#71d7ec;
+    display:grid;
+    grid-template-columns:24% 32% 44%;
+    grid-template-areas:"portrait info chart";
+    grid-template-rows:minmax(0,1fr);
+    height:clamp(152px,23dvh,330px);
+    box-sizing:border-box;
+    padding:6px;
+    background:linear-gradient(135deg,#252c40,#171925);
+    border-radius:12px;
+    color:#fff9ef;
+    border-top:3px solid var(--accent);
+    container-type:inline-size;
+}
+.statCard.enemy{
+    --accent:#ffb277;
+    grid-template-columns:44% 32% 24%;
+    grid-template-areas:"chart info portrait";
+}
+.statCard header{
+    grid-area:info;
+    align-self:center;
+    display:grid;
+    gap:clamp(3px,.8dvh,10px);
+}
+.statCard label{color:var(--accent);font-size:clamp(11px,2.5cqi,16px);font-weight:700}
+.statCard select{
+    display:block;
+    box-sizing:border-box;
+    width:100%;
+    margin-top:3px;
+    padding:5px 2px;
+    color:#fff9ef;
+    background:#151a29;
+    border:1px solid var(--accent);
+    border-radius:6px;
+    font:700 clamp(13px,3.6cqi,24px) system-ui,sans-serif;
+    cursor:pointer;
+}
+.statCard select:focus-visible{outline:2px solid white;outline-offset:2px}
+.rating,.specialty{font-size:clamp(11px,2.6cqi,16px);color:#c8ccda;margin:0}
+.rating b,.specialty strong{margin-left:.45em}
+.rating b{color:var(--accent);font-size:1.55em}
+.specialty strong{font-size:1.15em;color:#fff9ef}
+.statVisual{display:contents}
+.standing{
+    grid-area:portrait;
+    position:relative;
+    background:radial-gradient(ellipse 48% 49%,color-mix(in srgb,var(--accent) 18%,transparent),transparent);
+}
+.standing img{position:absolute;width:100%;height:100%;object-fit:contain}
+.enemy .standing{transform:scaleX(-1)}
+.radar{grid-area:chart;display:block;width:100%;height:100%;min-height:0}
+.radar text{fill:#e1e4ed;font-size:18px;text-anchor:middle}
+.radar tspan{fill:var(--accent);font-size:21px;font-weight:750}
+.statScale{grid-column:1/-1;text-align:center;font-size:12px;color:#545968;margin:0}
+@container (max-width:430px){
+    .radar text{font-size:21px}
+    .radar tspan{font-size:23px}
+}
+.match{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:8px;
+    min-width:0;
+}
+
+
+#arena:fullscreen, #arena.expanded{
+    display:grid;
+    place-items:center;
+    background:#121116;
+}
+#arena.expanded{position:fixed;inset:0;z-index:1000}
+body:has(#arena.expanded){overflow:hidden}
+:is(#arena:fullscreen,#arena.expanded) #ringContainer{
+    width:min(100vw, 177.77778dvh);
+    border-radius:0;
+    outline:none;
+}
+#ringContainer{
+    container-type:inline-size;
+    aspect-ratio:16 / 9;
+    --fighter-unit:33cqi;
+    /* 旧画面の最大幅998px、力士150px、左右の俵までの余白141pxを基準にする */
+    --scene-width:calc(var(--fighter-unit) * 998 / 150);
+    --dohyo-width:calc(var(--fighter-unit) * 716 / 150);
+    --camera-range:calc(var(--dohyo-width) / 2 - var(--fighter-unit) * .65);
+    position:relative;
+    overflow:hidden;
+    isolation:isolate;
+    outline:1px solid #dcc9ac;
+    border-radius:16px;
+    background:#ded7d1;
+}
+
+.ringScenery{
+    --camera-x:calc(var(--camera-range) * var(--camera-offset,0));
+    will-change:transform;
+    position:absolute;
+    top:0;
+    left:50%;
+    height:100%;
+    width:var(--scene-width);
+    transform:translateX(calc(-50% + var(--camera-x)));
+    background:url("assets/dojo.png") center bottom / cover no-repeat;
+}
+
+.ringScene{
+    --ring-move-duration:.5s;
+    position:relative;
+    height:100%;
+}
+
+.ringScenery::before{
+    content:"";
+    position:absolute;
+    /* 旧画面では土俵の高さは214pxの28% */
+    left:50%;
+    top:80%;
+    width:var(--dohyo-width);
+    height:calc(var(--fighter-unit) * 214 * .28 / 150);
+    transform:translate(-50%, -50%);
+    background:url("assets/dohyo.png") 50% 56% / 102.8% 351% no-repeat;
+}
+
+.ringTrack{
+    position:absolute;
+    inset:0 0 20%;
+    z-index:1;
+
+}
+
+#ringPair{
+    position:absolute;
+    bottom:0;
+    left:50%;
+    width:0;
+    height:0;
+    
+}
+
+#ringPair.reversed{transform:scaleX(-1)}
+#ringPair.crossing .ringFighter{
+    transition:none;
+    /* 現在の画像幅と技別の間合いから、中心が重なるまでの距離を求める。 */
+    translate:calc(((50% - var(--fighter-unit) * .22) * var(--fighter-facing,1) - var(--fighter-offset)) * var(--cross))
+              calc(var(--fighter-unit) * .046 * var(--depth-arc) * var(--fighter-facing,1));
+}
+#ringPair.crossing .ringFighter[data-side="player"]:not(.ringShadow){
+    z-index:calc(10 + var(--fighter-depth));
+}
+
+#ringPair.ringReset,
+#ringPair.ringReset .ringFighter{
+    transition:none;
+}
+
+#ringPair.ringReset{
+    --opening-offset:-.25;
+}
+
+.ringFighter{
+    will-change:transform,scale;
+    position:absolute;
+    bottom:0;
+    display:block;
+    height:calc(var(--fighter-unit) * var(--fighter-scale));
+    max-width:none;
+    --base-offset:calc(var(--fighter-unit) * (var(--fighter-center-offset,0) + var(--opening-offset,0) + var(--fall-retreat,0)) * var(--fighter-facing,1));
+    --fighter-offset:calc(var(--base-offset) + var(--approach-shift,0px));
+    z-index:calc(var(--fighter-depth) + var(--fall-depth,0));
+    transform-origin:center bottom;
+    transform:translateX(var(--fighter-offset)) rotate(calc(var(--fall-angle,0deg) * var(--fighter-facing,1))) scaleX(var(--fighter-facing,1));
+    transition:translate var(--ring-move-duration) ease, transform var(--ring-move-duration) var(--approach-easing,ease-in);
+}
+
+.ringFighter[data-side="player"]{
+    right:calc(var(--fighter-unit) * -.22);
+}
+
+.ringFighter[data-side="enemy"]{
+    left:calc(var(--fighter-unit) * -.22);
+    --fighter-facing:-1;
+}
+
+/* 反転時に端数ピクセルで再補間されないよう、各レイヤーの描画枠と移動先を揃える。 */
+@supports (width:round(nearest, 1px, 1px)){
+    .ringFighter{
+        --sprite-height:calc(var(--fighter-unit) * var(--fighter-scale));
+        height:round(nearest,var(--sprite-height),1px);
+        width:round(nearest,calc(var(--sprite-height) * var(--sprite-ratio)),1px);
+        --fighter-offset:round(nearest,calc(var(--base-offset) + var(--approach-shift,0px)),1px);
+    }
+    .ringFighter[data-side="player"]{right:round(nearest,calc(var(--fighter-unit) * -.22),1px)}
+    .ringFighter[data-side="enemy"]{left:round(nearest,calc(var(--fighter-unit) * -.22),1px)}
+}
+
+#ringPair[data-fallen-side="player"] .ringFighter[data-side="player"],
+#ringPair[data-fallen-side="enemy"] .ringFighter[data-side="enemy"]{
+    --fall-angle:60deg;
+    --fall-retreat:-.4;
+    --fall-depth:6;
+}
+
+@media (prefers-reduced-motion:no-preference){
+    /* 通常は少し前に寄せる。寄り・押しは従来の移動先を優先。 */
+    .ringPlayerClose .ringFighter[data-side="player"],
+    .ringEnemyClose .ringFighter[data-side="enemy"]{
+        --approach-shift:calc(var(--fighter-unit) * .035 * var(--fighter-facing,1));
+    }
+    .ringPlayerRetreat .ringFighter[data-side="player"],
+    .ringEnemyRetreat .ringFighter[data-side="enemy"]{
+        --ring-move-duration:.16s;
+        --approach-easing:ease-out;
+    }
+
+    .ringPlayerApproaching .ringFighter[data-side="player"]{
+        --approach-shift:calc(var(--fighter-unit) * .08);
+        --approach-easing:ease-out;
+    }
+
+    .ringEnemyApproaching .ringFighter[data-side="enemy"]{
+        --approach-shift:calc(var(--fighter-unit) * -.08);
+        --approach-easing:ease-out;
+    }
+}
+
+/* 足元の影は移動に追従し、転倒時も地面に水平に残す */
+.ringFighter.ringShadow{
+    z-index:0;
+    pointer-events:none;
+    transform:translateX(var(--fighter-offset)) scaleX(var(--fighter-facing,1));
+    rotate:none !important;
+}
+
+.ringShadow::before{
+    content:"";
+    position:absolute;
+    left:-9%;
+    width:88%;
+    height:9%;
+    bottom:-4%;
+    background:radial-gradient(ellipse closest-side, #291b1460, #291b1433 50%, transparent);
+}
+
+.ringFighterBody,
+.ringFighterArm{
+    mask-size:100% 100%;
+    mask-repeat:no-repeat;
+}
+
+.ringFighterExpression{
+    visibility:hidden;
+    pointer-events:none;
+}
+
+#ringPair[data-losing-side="player"] #ringPlayerExpression,
+#ringPair[data-losing-side="enemy"] #ringEnemyExpression{
+    visibility:visible;
+}
+
+#ringPlayerNearArm{--fighter-depth:6;}
+#ringEnemyNearArm{--fighter-depth:5;}
+#ringPlayer, #ringPlayerExpression{--fighter-depth:4;}
+#ringEnemy, #ringEnemyExpression{--fighter-depth:3;}
+#ringPlayerArm{--fighter-depth:2;}
+#ringEnemyArm{--fighter-depth:1;}
+
+/* 俵際で基準位置を固定し、各力士の全レイヤーを同じ軌道で動かす。 */
+#ringPair[data-ring-out="player"]{ --out-direction:-1; }
+#ringPair[data-ring-out="enemy"]{ --out-direction:1; }
+
+#ringPair:is([data-ring-out="player"], [data-ring-out="enemy"]) .ringFighter{
+    --step:calc(var(--fighter-unit) * var(--out-direction));
+    --tilt:calc(1deg * var(--out-direction));
+    translate:calc(var(--step) * .28) 0;
+    transition:none;
+    animation:followThrough 620ms linear both;
+}
+
+#ringPair[data-ring-out="player"] .ringFighter[data-side="player"],
+#ringPair[data-ring-out="enemy"] .ringFighter[data-side="enemy"]{
+    translate:calc(var(--step) * .74) 0;
+    animation-name:stepOutside;
+}
+
+@keyframes stepOutside{
+    0%   { translate:0 0; rotate:0deg; }
+    18%  { translate:calc(var(--step) * .19) 1%; rotate:calc(var(--tilt) * 4); }
+    44%  { translate:calc(var(--step) * .44) -4%; rotate:calc(var(--tilt) * 10); }
+    68%  { translate:calc(var(--step) * .65) 2%; rotate:calc(var(--tilt) * 7); }
+    84%  { translate:calc(var(--step) * .72) -.6%; rotate:calc(var(--tilt) * 2); }
+    100% { translate:calc(var(--step) * .74) 0; rotate:0deg; }
+}
+
+@keyframes followThrough{
+    0%   { translate:0 0; rotate:0deg; }
+    18%  { translate:calc(var(--step) * .17) 1%; rotate:calc(var(--tilt) * 3); }
+    44%  { translate:calc(var(--step) * .31) 0; rotate:calc(var(--tilt) * 6); }
+    68%  { translate:calc(var(--step) * .33) 1%; rotate:calc(var(--tilt) * 3); }
+    100% { translate:calc(var(--step) * .28) 0; rotate:0deg; }
+}
+
+@media (prefers-reduced-motion:reduce){
+    #ringPair .ringFighter{ scale:none !important; }
+    #ringPair:is([data-ring-out="player"], [data-ring-out="enemy"]) .ringFighter{
+        animation:none;
+    }
+    #ringPair,
+    .ringFighter{
+        transition:none;
+    }
+}
+
+#edgeDistance{
+    position:absolute;
+    z-index:2;
+    top:2.8%;
+    left:50%;
+    transform:translateX(-50%);
+    width:10.5%;
+    white-space:nowrap;
+    text-align:center;
+    background:#171925e6;
+    color:#fff6df;
+    border-radius:1cqi;
+    padding:.5cqi 0;
+    font:800 2.9cqi/1.1 system-ui,sans-serif;
+    font-variant-numeric:tabular-nums;
+}
+#edgeDistance small{font-size:1.8cqi}
+#edgeDistance span{
+    display:block;
+    font-size:2.3cqi;
+}
+
+.hud, #battleArea, #autoBtn, #screenToggle, #result{
+    position:absolute;
+    z-index:2;
+    color:#fff8e8;
+}
+.hud, #battleArea, #screenToggle, #result{
+    font-family:system-ui,sans-serif;
+}
+.hud{
+    top:2.8%;
+    width:40%;
+    padding:.65cqi 1.1cqi 1cqi;
+    background:linear-gradient(105deg,#161723f5,#242632a6);
+    border-top:2px solid #f1ce8b;
+    border-radius:.65cqi;
+    font-size:clamp(9px,1.45cqi,26px);
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 2px #111;
+    pointer-events:none;
+}
+.hud .aiLevel{
+    position:absolute;
+    top:calc(100% + .35cqi);
+    pointer-events:auto;
+    direction:ltr;
+    font:600 clamp(10px,1.2cqi,18px) system-ui,sans-serif;
+    color:#ffe1a2;
+    background:#171925ed;
+    border:1px solid #dabb8299;
+    border-radius:.45em;
+    padding:.18em .3em;
+    cursor:pointer;
+}
+.hud.left .aiLevel{left:0}
+.hud.right .aiLevel{right:0}
+.hud .aiLevel:focus-visible{outline:2px solid #ffdc91}
+.hud.left{left:1.6%}
+.hud.right{right:1.6%;direction:rtl;background:linear-gradient(-105deg,#161723f5,#242632a6)}
+.hud header,.gauge{display:flex;align-items:center;gap:.7cqi}
+.hud header{line-height:1.35;white-space:nowrap}
+.hud header span{direction:ltr;font-size:.85em;color:#ffe1a2}
+.gauge{font-size:.8em;line-height:1.15;margin-top:.35cqi}
+.gauge b{width:2.2em}
+.gauge i,.gauge progress{
+    flex:1;
+    min-width:0;
+    height:.85cqi;
+    border:none;
+    border-radius:1cqi;
+    overflow:hidden;
+    background:#0e1019;
+    box-shadow:0 0 0 1px #ffffff38;
+}
+.gauge .hpOuter{height:1.3cqi}
+.hpInner{display:block;height:100%;background:linear-gradient(#a9f3ad,#44bb88)}
+.gauge progress{appearance:none;accent-color:#80caff}
+.gauge progress::-webkit-progress-bar{background:#0e1019}
+.gauge progress::-webkit-progress-value{background:#80caff}
+.gauge progress::-moz-progress-bar{background:#80caff}
+.gauge .fatigueMeter{background:linear-gradient(to right,#c85358 0 var(--floor),#ffb356 var(--floor) var(--total),#0e1019 var(--total))}
+.right .fatigueMeter{transform:scaleX(-1)}
+#battleArea{
+    left:1.6%;
+    bottom:3%;
+    display:grid;
+    gap:.65cqi;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    width:24%;
+}
+#autoBtn, #screenToggle{
+    right:1.6%;
+    bottom:3%;
+    width:11.675%;
+    min-width:4.6em;
+}
+#ringContainer button{
+    margin:0;
+    padding:0;
+    color:#fff6df;
+    background:linear-gradient(115deg,#33364bfa,#171925f5);
+    border:1px solid #cbae7b;
+    border-radius:.85cqi;
+    box-shadow:0 .3cqi .6cqi #140e0c55;
+    touch-action:manipulation;
+}
+#battleArea .techBtn, #ringContainer :is(#autoBtn,#screenToggle){
+    height:6cqi;
+    font-size:clamp(11px,2.15cqi,40px);
+    font-weight:800;
+    letter-spacing:.1em;
+    border-left:.55cqi solid #e5ba71;
+}
+#ringContainer button:enabled:is(:hover,:focus-visible){
+    background:linear-gradient(115deg,#a64d32,#702a29);
+    border-color:#ffda94;
+}
+#ringContainer button:active{transform:translateY(1px)}
+#battleArea button:disabled{opacity:.55;cursor:default}
+#screenToggle{
+    bottom:calc(3% + 7cqi);
+    display:grid;
+    place-items:center;
+}
+#screenToggle svg{height:58%;width:auto}
+#screenToggle[aria-pressed=true] path{d:path("M 9 3 V 9 H 3 M 15 3 V 9 H 21 M 3 15 H 9 V 21 M 21 15 H 15 V 21")}
+#result:not(:empty){
+    text-align:center;
+    bottom:2%;
+    left:50%;
+    transform:translateX(-50%);
+    background:#151420ed;
+    color:#ffdc91;
+    border:1px solid #dabb82;
+    border-radius:1cqi;
+    padding:1.1cqi 2cqi;
+    white-space:nowrap;
+    font-size:3.6cqi;
+    font-weight:800;
+    line-height:1.2;
+}
+#result small{display:block;margin-top:.35em;font-size:.46em;font-weight:600;color:#fff8e8;}
+@container (max-width:520px){
+    .hud{padding:.5cqi .8cqi}
+    .hud header{font-size:2.7cqi}
+    .gauge{font-size:2.35cqi;margin-top:.15cqi}
+    .gauge i,.gauge progress{height:1.4cqi}
+    .gauge .hpOuter{height:1.9cqi}
+    #battleArea{width:27%}
+    #battleArea .techBtn,#ringContainer :is(#autoBtn,#screenToggle){height:max(24px,7cqi);letter-spacing:0}
+    #autoBtn, #screenToggle{width:13.175%}
+    #result:not(:empty){font-size:5cqi;padding-block:1.5cqi}
+    #screenToggle{bottom:calc(3% + max(24px,7cqi) + 1cqi)}
+}
+.logPanel{
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    border:1px solid #d9dce3;
+    border-radius:12px;
+    overflow:hidden;
+    background:#f8f9fc;
+}
+.logPanel h2{
+    margin:0;
+    padding:10px 14px;
+    background:#242638;
+    color:#ffe1a2;
+    font-size:14px;
+    letter-spacing:.08em;
+}
+#battleLog{
+    height:180px;
+    overflow-y:auto;
+    font-size:13px;
+    font-variant-numeric:tabular-nums;
+    color:#303347;
+    scrollbar-width:thin;
+}
+#battleLog:empty::before{
+    content:"対戦開始後に表示されます";
+    display:block;
+    padding:16px 10px;
+    text-align:center;
+    color:#64697b;
+    font-size:12px;
+}
+#battleLog > div{padding:9px 12px;border-bottom:1px solid #e3e5ec}
+#battleLog > div:first-child{background:#fff2d8;font-weight:700}
+@media(min-width:760px){
+    .container{
+        height:100dvh;
+        min-height:530px;
+        max-width:max(960px,163dvh);
+        grid-template-columns:minmax(0,1fr) clamp(185px,16vw,340px);
+        grid-template-rows:auto minmax(0,1fr);
+    }
+    .logPanel{grid-column:2;grid-row:1/3}
+    #battleLog{height:0;flex:1 1 0;min-height:0}
+    #status{grid-column:1;grid-row:1}
+    .match{grid-column:1;grid-row:2;container-type:size}
+    #arena:not(:fullscreen):not(.expanded){
+        width:min(100%,calc(100cqh * 16 / 9));
+        align-self:center;
+    }
+}
+@media(max-width:959px){
+    .statCard,.statCard.enemy{
+        grid-template-columns:38% 62%;
+        grid-template-areas:"info info" "portrait chart";
+        grid-template-rows:auto minmax(0,1fr);
+        height:clamp(192px,29dvh,285px);
+    }
+    .statCard.enemy{grid-template-columns:62% 38%;grid-template-areas:"info info" "chart portrait"}
+    .statCard header{grid-template-columns:minmax(0,1fr) auto;gap:0 5px;align-items:center}
+    .statCard label{grid-row:1/3}
+    .statCard select{font-size:13px}
+    .statCard .specialty,.statCard .rating{font-size:10px}
+}
+@media(max-width:550px){
+    #status{grid-template-columns:1fr}
+    .statCard,.statCard.enemy{
+        height:148px;
+        grid-template-rows:minmax(0,1fr);
+        grid-template-columns:22% 34% 44%;
+        grid-template-areas:"portrait info chart";
+    }
+    .statCard.enemy{grid-template-columns:44% 34% 22%;grid-template-areas:"chart info portrait"}
+    .statCard header{grid-template-columns:minmax(0,1fr);gap:3px}
+    .statCard label{grid-row:auto}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <div id="status">
+        <section class="statCard player">
+            <header>
+                <label>自分<select id="playerSelect" aria-label="自分のキャラクター"></select></label>
+                <p class="specialty">得意技<strong></strong></p>
+                <div class="rating">総合力<b></b></div>
+            </header>
+            <div class="statVisual"></div>
+        </section>
+        <section class="statCard enemy">
+            <header>
+                <label>相手<select id="enemySelect" aria-label="相手のキャラクター"></select></label>
+                <p class="specialty">得意技<strong></strong></p>
+                <div class="rating">総合力<b></b></div>
+            </header>
+            <div class="statVisual"></div>
+        </section>
+    </div>
+
+    <div class="match">
+    <div id="arena">
+    <div id="ringContainer">
+        <div class="ringScene">
+            <div class="ringScenery" aria-hidden="true"></div>
+            <div class="ringTrack">
+                <div id="ringPair" role="img">
+                    <span id="ringPlayerShadow" class="ringFighter ringShadow" data-side="player" aria-hidden="true"></span>
+                    <span id="ringEnemyShadow" class="ringFighter ringShadow" data-side="enemy" aria-hidden="true"></span>
+                    <img id="ringPlayer" class="ringFighter ringFighterBody" data-side="player" alt="" draggable="false">
+                    <canvas id="ringPlayerExpression" class="ringFighter ringFighterExpression" data-side="player" aria-hidden="true"></canvas>
+                    <img id="ringEnemy" class="ringFighter ringFighterBody" data-side="enemy" alt="" draggable="false">
+                    <canvas id="ringEnemyExpression" class="ringFighter ringFighterExpression" data-side="enemy" aria-hidden="true"></canvas>
+                    <img id="ringPlayerArm" class="ringFighter ringFighterArm" data-side="player" alt="" draggable="false">
+                    <img id="ringEnemyArm" class="ringFighter ringFighterArm" data-side="enemy" alt="" draggable="false">
+                    <img id="ringPlayerNearArm" class="ringFighter ringFighterArm" data-side="player" alt="" draggable="false">
+                    <img id="ringEnemyNearArm" class="ringFighter ringFighterArm" data-side="enemy" alt="" draggable="false">
+                </div>
+            </div>
+        </div>
+        <div class="hud left">
+            <header><strong id="playerName"></strong><span id="playerAction"></span></header>
+            <div class="gauge"><b>体力</b><i class="hpOuter"><span class="hpInner" id="playerHPBar"></span></i><span dir="ltr" id="playerHPText"></span></div>
+            <div class="gauge"><b>CT</b><progress id="playerCooldown" aria-label="クールタイム" max="1" value="0"></progress></div>
+            <div class="gauge"><b>疲労</b><i class="fatigueMeter" id="playerFatigue" role="meter" aria-label="疲労"></i></div>
+            <select class="aiLevel" id="playerLevel" aria-label="自分のAIレベル（観戦時）"></select>
+        </div>
+        <div class="hud right">
+            <header><strong id="enemyName"></strong><span id="enemyAction"></span></header>
+            <div class="gauge"><b>体力</b><i class="hpOuter"><span class="hpInner" id="enemyHPBar"></span></i><span dir="ltr" id="enemyHPText"></span></div>
+            <div class="gauge"><b>CT</b><progress id="enemyCooldown" aria-label="クールタイム" max="1" value="0"></progress></div>
+            <div class="gauge"><b>疲労</b><i class="fatigueMeter" id="enemyFatigue" role="meter" aria-label="疲労"></i></div>
+            <select class="aiLevel" id="enemyLevel" aria-label="相手のAIレベル"></select>
+        </div>
+        <div id="edgeDistance"><span>あと</span><strong id="distanceValue"></strong><small>cm</small></div>
+        <button id="screenToggle" aria-label="全画面表示" title="全画面表示" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15"/></svg>
+        </button>
+        <div id="battleArea">
+            <button class="techBtn" data-tech="押し">押し</button>
+            <button class="techBtn" data-tech="寄り">寄り</button>
+            <button class="techBtn" data-tech="投げ">投げ</button>
+            <button class="techBtn" data-tech="はたき">はたき</button>
+        </div>
+    
+        <button id="autoBtn">観戦</button>
+        <div id="result" role="status"></div>
+    </div>
+    </div>
+    </div>
+    <aside class="logPanel" aria-labelledby="logTitle">
+        <h2 id="logTitle">対戦ログ</h2>
+        <div id="battleLog" tabindex="0"></div>
+    </aside>
+
+</div>
+
+<script src="data/ai-data.js"></script>
+<script src="data/ai-engine.js"></script>
+<script>
+// openingOffset は対戦中も適用するキャラ別の横位置。正で中央に寄り、負で外側に離れる。
+const characters = [
+
+{
+    name:"藤沢陸斗",
+    sprite:"rikuto",
+    heightCm:160,
+    openingOffset:0.02,
+    maxHP:200,
+    power:30,
+    technique:45,
+    speed:45,
+    stamina:40,
+    weight:49,
+    favorite:"はたき"
+},
+
+{
+    name:"弓原夏希",
+    sprite:"natsuki",
+    heightCm:157,
+    openingOffset:0.01,
+    maxHP:320,
+    power:60,
+    technique:100,
+    speed:90,
+    stamina:65,
+    weight:50,
+    favorite:"投げ"
+},
+
+{
+    name:"道野明紀",
+    sprite:"aki",
+    heightCm:162,
+    openingOffset:0.05,
+    maxHP:350,
+    power:85,
+    technique:55,
+    speed:40,
+    stamina:70,
+    weight:67,
+    favorite:"押し"
+},
+
+{
+    name:"吉岡春輝",
+    sprite:"haruki",
+    heightCm:156,
+    openingOffset:0.04,
+    maxHP:250,
+    weight:61,
+    power:50,
+    technique:45,
+    speed:40,
+    stamina:30,
+    favorite:"寄り"
+},
+
+{
+    name:"秋山将人",
+    sprite:"masato",
+    heightCm:159,
+    openingOffset:0.05,
+    maxHP:380,
+    weight:71,
+    power:85,
+    technique:45,
+    speed:45,
+    stamina:60,
+    favorite:"押し"
+},
+
+{
+    name:"西川祐樹",
+    sprite:"yuki",
+    heightCm:159,
+    openingOffset:-0.01,
+    maxHP:280,
+    weight:56,
+    power:50,
+    technique:90,
+    speed:75,
+    stamina:40,
+    favorite:"投げ"
+},
+
+{
+    name:"丸内まどか",
+    sprite:"madoka",
+    heightCm:149,
+    openingOffset:-0.03,
+    maxHP:300,
+    weight:47,
+    power:90,
+    technique:30,
+    speed:60,
+    stamina:60,
+    favorite:"寄り"
+},
+
+{
+    name:"松山響",
+    sprite:"hibiki",
+    heightCm:157,
+    openingOffset:0.05,
+    maxHP:240,
+    weight:79,
+    power:70,
+    technique:25,
+    speed:30,
+    stamina:40,
+    favorite:"寄り"
+},
+
+{
+    name:"田中雪",
+    sprite:"yuki-tanaka",
+    heightCm:152,
+    openingOffset:0,
+    maxHP:250,
+    weight:46,
+    power:56,
+    technique:30,
+    speed:45,
+    stamina:35,
+    favorite:"寄り"
+},
+
+{
+    name:"牧野琥太郎",
+    sprite:"kotaro",
+    heightCm:144,
+    openingOffset:0.02,
+    maxHP:220,
+    weight:38,
+    power:32,
+    technique:42,
+    speed:50,
+    stamina:35,
+    favorite:"はたき"
+},
+
+{
+    name:"西川未来",
+    sprite:"mirai",
+    heightCm:142,
+    openingOffset:0.03,
+    maxHP:250,
+    weight:42,
+    power:40,
+    technique:40,
+    speed:35,
+    stamina:75,
+    favorite:"寄り"
+},
+
+{
+    name:"二宮紅梨",
+    sprite:"akari",
+    heightCm:171,
+    openingOffset:0.04,
+    maxHP:340,
+    weight:61,
+    power:80,
+    technique:35,
+    speed:55,
+    stamina:60,
+    favorite:"押し"
+}
+
+];
+
+// 評価方法は data/check-balance.cjs を参照。
+// 体重は自分の選択技だけで決まる。
+const techniques = {
+    押し:   {power:2.25, technique:0.5, weight: 0.25},
+    寄り:   {power:2.25, technique:0.25,  weight: 0.50},
+    投げ:   {power:0.75, technique:2, weight:-0.25},
+    はたき: {power:1, technique:2, weight:-0.50}
+};
+
+const techList = Object.keys(techniques);
+</script>
+<script>
+let player;
+let enemy;
+
+let playerHP;
+let enemyHP;
+
+// position はプレイヤー有利が正。土俵上の絶対位置は左右交代で変えない。
+const ringRadius = 200;
+let position = 0, swapCount = 0;
+function worldPosition(){
+    return swapCount % 2 ? -position : position;
+}
+function canSwap(move, strength){
+    return isDefenseTech(move.tech) && !move.swapped && strength >= 75;
+}
+function checkSwap(diff){
+    const attacker = diff > 0 ? left : right;
+    if(!canSwap(attacker, Math.abs(diff))) return;
+    attacker.swapped = true;
+    position = -position || 0;
+    swapCount++;
+}
+let lastPositionChangeTech;
+let left, right, queuedTech, frameId, battleTime, losingSide;
+
+function isDefenseTech(tech){
+    return tech === "投げ" || tech === "はたき";
+}
+
+const fatigueRecoveryPerSecond = 100;
+const restAttackFactor = .75;
+const cooldownJitterMs = 200;
+const fatigueCost = {押し:6, 寄り:6, 投げ:10, はたき:10};
+
+// 発動回数に応じて回復の下限が上がる。持久力50で1回あたり0.8点。
+function fatigueFloor(side, count = side.count){
+    return Math.min(80, count * 0.8 * (50 / side.ch.stamina) ** 2);
+}
+
+function fatigueAfter(side, tech){
+    const cost = fatigueCost[tech] * (1 + 50 / side.ch.stamina) / 2;
+    return Math.min(100, Math.max(fatigueFloor(side, side.count + 1), side.fatigue + cost));
+}
+
+function fatiguePower(fatigue, stamina){
+    // 持久力50で疲労100のとき、従来と同じ10%低下。
+    return 1 - fatigue * .002 / (1 + stamina / 50);
+}
+
+function recoverableFatigue(side){
+    return Math.max(0, side.fatigue - fatigueFloor(side));
+}
+
+function cooldownFactor(side, fatigue = side.fatigue){
+    return 1 + 2 * (fatigue / 100) ** 2;
+}
+
+function baseScore(ch, tech){
+    const t = techniques[tech];
+    return ch.power*t.power + ch.technique*t.technique + ch.weight*t.weight;
+}
+
+function favoriteBonus(ch, tech){
+    return tech === ch.favorite ? 25 : 0;
+}
+
+function getCompatibilityBonus(tech, opponentTech){
+    if(tech === "はたき" && opponentTech === "押し") return 100;
+    if(tech === "投げ" && opponentTech === "寄り") return 100;
+    if(tech === "投げ" && opponentTech === "押し") return -50;
+    if(tech === "はたき" && opponentTech === "寄り") return -50;
+    return 0;
+}
+
+function createFighter(ch){
+    // 速度50の1秒と従来の基本時間の平均を取る。
+    return {ch, baseDuration:(1000 + 50000 / ch.speed) / 2, count:0,
+        history:Object.fromEntries(techList.map(tech => [tech, 0])),
+        tech:null, end:Infinity, fatigue:0};
+}
+
+// 攻撃値と所要時間は発動直前の疲労で決定。技の消耗は次の選択から効く。
+function estimateAttack(side, tech){
+    return {tech, count:side.count + 1, score:baseScore(side.ch, tech),
+        favorite:favoriteBonus(side.ch, tech), roll:10,
+        powerFactor:fatiguePower(side.fatigue, side.ch.stamina), duration:side.baseDuration * cooldownFactor(side),
+        fatigue:fatigueAfter(side, tech)};
+}
+
+function beginAttack(side, tech){
+    Object.assign(side, estimateAttack(side, tech));
+    side.swapped = false;
+    side.history[tech]++;
+    side.duration += (Math.random() * 2 - 1) * cooldownJitterMs;
+    side.end = battleTime + side.duration;
+    side.roll = Math.random() * 20;
+}
+
+function attackScore(side, opponent, hp){
+    if(!side.tech) return 0;
+    const total = side.score + side.favorite + side.roll
+        + getCompatibilityBonus(side.tech, opponent.tech);
+    const restFactor = opponent.tech ? 1 : restAttackFactor;
+    return total * side.powerFactor * restFactor * (hp <= 0 ? 0.25 : 1);
+}
+
+function currentDifference(){
+    return attackScore(left, right, playerHP) - attackScore(right, left, enemyHP);
+}
+
+function startReadyAttacks(){
+    // 同時発動の乱数は左右ではなく力士名順に割り当てる。
+    const order = left.ch.name < right.ch.name ? [left, right] : [right, left];
+    const ready = order.filter(side => side.end <= battleTime || (!side.tech && side.end === Infinity));
+
+    // 選択を両者分終えるまで、新しい技を公開しない。
+    const choices = ready.map(side => {
+        if(side === left && !autoEnabled) return {tech:queuedTech, restMs:Infinity};
+        const opponent = side === left ? right : left;
+        const restMs = restDuration(side, opponent);
+        if(restMs > 0) return {tech:null, restMs};
+        const tech = side === left
+            ? chooseCpuTech(left, right, playerHP, enemyHP)
+            : chooseCpuTech(right, left, enemyHP, playerHP);
+        return {tech, restMs:0};
+    });
+    let changed = false;
+    ready.forEach((side, index) => {
+        const {tech, restMs} = choices[index];
+        if(tech){
+            beginAttack(side, tech);
+            if(side === left) queuedTech = null;
+            changed = true;
+        }else if(side.tech){
+            side.tech = null;
+            side.end = battleTime + restMs;
+            changed = true;
+        }
+    });
+    if(changed){
+        // 同時発動を反映した後、今回発動した側だけがHP決着を取れる。
+        const diff = currentDifference();
+        const attacker = diff > 0 ? left : right;
+        const targetHP = attacker === left ? enemyHP : playerHP;
+        if(diff && targetHP <= 0 && ready.includes(attacker) && isDefenseTech(attacker.tech)){
+            losingSide = attacker === left ? "enemy" : "player";
+            finishBattle({winner:attacker.ch.name, method:attacker.tech});
+            return;
+        }
+        checkSwap(diff);
+        addLog((left.tech || "待機") + " vs " + (right.tech || "待機") + "　差 " +
+            Math.round(diff));
+    }
+}
+
+function movementFor(strength, tech){
+    return isDefenseTech(tech) ? 0 : Math.floor(strength);
+}
+
+function damageFor(strength, tech){
+    const multiplier = isDefenseTech(tech) ? 2.5 : 1;
+    return Math.max(5, Math.floor(Math.floor(strength / 6) * multiplier));
+}
+
+function remainingHP(hp, damage){
+    return hp - damage < 1e-9 ? 0 : hp - damage;
+}
+
+function advanceBattle(now){
+    while(gameActive && battleTime < now){
+        const until = Math.min(now, left.end, right.end);
+        const previousTime = battleTime;
+        const diff = currentDifference();
+        const side = diff > 0 ? left : right;
+        if(diff && side.tech){
+            losingSide = diff > 0 ? "enemy" : "player";
+            const strength = Math.abs(diff);
+            const fullDamage = damageFor(strength, side.tech);
+            const distance = movementFor(strength, side.tech);
+            const hp = diff > 0 ? enemyHP : playerHP;
+            // HPが尽きた瞬間で区切り、残り時間は補正後の攻撃値で再計算する。
+            const toZero = hp > 0 ? hp / fullDamage : Infinity;
+            const toEdge = distance ? (ringRadius - Math.sign(diff) * position) / distance : Infinity;
+            const interval = (until - battleTime) / side.duration;
+            const fraction = Math.min(interval, toZero, toEdge);
+            battleTime = fraction === interval ? until : battleTime + fraction * side.duration;
+            const damage = fullDamage * fraction;
+            if(diff > 0) enemyHP = remainingHP(enemyHP, damage);
+            else playerHP = remainingHP(playerHP, damage);
+            if(distance){
+                position += Math.sign(diff) * distance * fraction;
+                if(Math.abs(position) >= ringRadius - 1e-9) position = Math.sign(position) * ringRadius;
+                lastPositionChangeTech = side.tech;
+            }
+        }else{
+            battleTime = until;
+            losingSide = "";
+        }
+        const recovery = (battleTime - previousTime) * fatigueRecoveryPerSecond / 1000;
+        if(!left.tech) left.fatigue = Math.max(fatigueFloor(left), left.fatigue - recovery);
+        if(!right.tech) right.fatigue = Math.max(fatigueFloor(right), right.fatigue - recovery);
+        if(diff && side.tech){
+            const winner = checkWinner();
+            if(winner){
+                finishBattle(winner);
+                return;
+            }
+        }
+        if(left.end <= battleTime || right.end <= battleTime) startReadyAttacks();
+        else if(diff && (playerHP === 0 || enemyHP === 0)) checkSwap(currentDifference());
+    }
+}
+
+function checkWinner(){
+    if(Math.abs(position) < ringRadius) return null;
+    const playerWon = position > 0;
+    return {
+        winner: playerWon ? player.name : enemy.name,
+        method: lastPositionChangeTech === "寄り" ? "寄り切り" : "押し出し",
+        ringOut: playerWon ? "enemy" : "player"
+    };
+}
+</script>
+<script>
+const playerSelect = document.getElementById("playerSelect");
+const enemySelect = document.getElementById("enemySelect");
+const autoBtn = document.getElementById("autoBtn");
+const techButtons = document.querySelectorAll(".techBtn");
+const battleLog = document.getElementById("battleLog");
+const result = document.getElementById("result");
+const arena = document.getElementById("arena");
+const screenToggle = document.getElementById("screenToggle");
+function syncScreenMode(){
+    const full = document.fullscreenElement === arena || arena.classList.contains("expanded");
+    screenToggle.setAttribute("aria-pressed", String(full));
+    screenToggle.title = full ? "全画面を終了" : "全画面表示";
+    screenToggle.setAttribute("aria-label", screenToggle.title);
+}
+document.addEventListener("fullscreenchange", syncScreenMode);
+screenToggle.addEventListener("click", async () => {
+    if(document.fullscreenElement === arena){
+        await document.exitFullscreen();
+    }else if(arena.classList.contains("expanded")){
+        arena.classList.remove("expanded");
+    }else{
+        try{
+            await arena.requestFullscreen();
+        }catch{
+            arena.classList.add("expanded");
+        }
+    }
+    syncScreenMode();
+});
+document.addEventListener("keydown", event => {
+    if(event.key === "Escape" && arena.classList.contains("expanded")){
+        arena.classList.remove("expanded");
+        syncScreenMode();
+    }
+});
+
+const scenery = document.querySelector(".ringScenery");
+let cameraPosition = 0;
+let cameraTime = 0;
+let shownSwaps = 0, crossingStart = null, crossingFrame = 0;
+let cameraFinishFrame;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const ringPair = document.getElementById("ringPair");
+const ringPlayerLayers = ["ringPlayer", "ringPlayerArm", "ringPlayerExpression", "ringPlayerNearArm", "ringPlayerShadow"].map(id => document.getElementById(id));
+const ringEnemyLayers = ["ringEnemy", "ringEnemyArm", "ringEnemyExpression", "ringEnemyNearArm", "ringEnemyShadow"].map(id => document.getElementById(id));
+const distanceValue = document.getElementById("distanceValue");
+const ringLayerMasks = new Map();
+const ringSpriteHeight = 640;
+
+// 頭頂の高さは、ポニーテールや跳ねた髪を除いた頭の輪郭から測る。
+// 奥側の肩から手先までの輪郭も、同じ元画像の座標で指定する。
+const ringArmOutlines = {
+    rikuto: {width:438, crownY:2, points:`
+        270,179 216,181 218,191 222,204 228,220 233,235 232,249 229,252 221,269
+        211,277 199,282 211,309 217,318 246,333 273,343 305,349 314,348 331,334
+        346,326 358,315 365,314 368,319 365,327 349,339 359,342 383,342 393,345
+        397,351 395,356 416,365 445,372 445,179
+    `},
+    natsuki: {width:410, crownY:31, points:`
+        269,204 214,204 219,218 225,239 230,260 229,276 223,291 217,301 211,313
+        228,324 249,335 271,343 294,350 301,346 309,337 318,329 328,321 337,314
+        343,315 346,320 345,326 341,331 332,336 328,340 343,341 366,342 378,346
+        382,351 381,356 377,358 396,364 417,369 417,204
+    `},
+    aki: {width:497, crownY:2, points:`
+        342,191 262,192 272,204 280,219 284,234 288,252 288,267 280,281 272,293
+        268,304 264,319 282,328 306,335 329,337 339,329 354,317 368,312 383,304
+        393,295 398,294 403,299 403,306 398,314 389,320 377,325 394,329 418,329
+        430,331 437,336 437,342 431,345 454,353 477,360 506,363 506,191
+    `},
+    haruki: {width:514, crownY:19, points:`
+        350,198 274,200 279,214 284,228 289,243 290,258 287,272 282,286 274,296
+        265,304 256,311 281,325 307,336 333,345 352,350 356,348 364,338 373,332
+        388,325 401,314 407,311 411,312 414,318 411,326 402,335 391,340 397,344
+        434,344 447,346 452,350 453,356 448,360 469,372 495,375 520,377 520,198
+    `},
+    masato: {width:506, crownY:24, points:`
+        348,187 281,194 283,205 289,222 294,239 295,256 293,267 294,275 288,284
+        284,291 282,313 292,322 315,333 344,342 350,338 365,328 376,323 385,315
+        391,310 396,311 399,318 394,327 379,337 380,340 414,338 429,338 437,343
+        439,348 435,353 458,359 488,362 512,364 512,187
+    `},
+    yuki: {width:439, crownY:2, points:`
+        302,182 225,189 229,201 236,216 241,231 243,247 241,260 236,270 233,274
+        219,288 202,305 213,312 241,324 265,334 289,341 302,341 314,329 328,317
+        338,312 349,303 355,302 359,305 360,311 354,319 337,328 343,333 370,331
+        382,332 388,337 389,343 384,346 401,355 424,359 447,360 447,182
+    `},
+    madoka: {width:411, crownY:2, points:`
+        306,291 268,291 264,294 257,297 249,300 241,304 236,307 231,310 245,316
+        265,325 285,332 297,332 304,322 316,313 325,308 333,301 338,299 342,302
+        342,308 337,316 328,324 343,326 363,326 374,329 376,334 375,340 369,343
+        389,350 418,353 418,291
+    `},
+    hibiki: {width:588, crownY:2, points:`
+        418,167 334,165 342,180 350,199 354,217 354,235 351,252 344,265 338,275
+        338,294 335,303 352,310 367,316 379,317 389,306 403,299 417,295 427,287
+        436,278 441,279 445,284 444,292 436,302 422,312 420,315 431,318 457,316
+        473,316 481,320 485,325 483,330 479,333 501,338 525,347 555,356 593,357
+        593,167
+    `},
+    "yuki-tanaka": {width:433, crownY:2, points:`
+        306,260 259,260 257,265 255,270 252,275 247,280 241,284 235,287 230,287
+        239,307 251,313 272,323 297,330 314,334 326,333 337,319
+        350,311 359,302 364,299 369,302 369,308 362,316 357,321 368,325 387,327
+        396,330 401,335 401,340 395,344 408,347 430,351 439,351 439,260
+    `},
+    kotaro: {width:498, crownY:50, points:`
+        345,233 253,234 249,246 246,262 243,275 238,288 234,300 231,312 241,331
+        253,343 274,350 294,357 319,365 340,370 351,368 362,357 376,350 387,346
+        395,339 403,335 407,337 409,343 405,351 397,358 384,366 394,369 418,369
+        431,370 439,376 438,381 433,385 455,390 483,394 511,394 511,233
+    `},
+    mirai: {width:501, crownY:2, points:`
+        354,200 254,207 266,214 275,227 280,241 281,255 276,269 272,282 264,295
+        253,304 240,310 250,317 255,320 275,329 302,340 331,349 349,350 360,348
+        372,337 383,331 393,323 399,317 404,315 408,318 410,323 404,331 392,342
+        404,345 423,345 436,346 443,350 445,356 440,361 464,366 480,373 512,375
+        512,200
+    `},
+    akari: {width:423, crownY:23, points:`
+        295,177 204,184 215,195 224,209 235,223 245,239 253,255 256,266 253,275
+        245,284 234,290 222,292 223,291 228,309 234,315 249,322 273,329 293,337
+        307,340 315,338 327,327 336,321 344,315 351,308 356,310 358,315 354,324
+        341,333 351,335 366,335 378,338 385,343 385,350 380,353 392,356 404,366
+        432,368 432,177
+    `}
+};
+
+// 手前腕は肩と下面を指定し、奥腕と接する区間は同じ輪郭を使う。
+const ringNearArmOutlines = {
+    rikuto: {
+        sharedStart:"199,282",
+        shoulder:"112,204 135,196 159,198 177,204 186,216 191,234 192,262",
+        underside:"447,411 344,413 312,397 291,381 252,374 223,364 198,352 188,343 176,326 160,299 149,275 140,250 124,243 107,239"
+    },
+    natsuki: {
+        sharedStart:"211,313",
+        shoulder:"125,205 143,193 162,194 176,203 187,219 194,241 196,255 200,276 207,298",
+        underside:"419,406 356,404 324,391 303,386 273,380 243,374 213,364 191,348 180,332 169,312 158,290 149,263 135,263 127,251 123,228"
+    },
+    aki: {
+        sharedStart:"264,319",
+        shoulder:"126,205 143,188 163,179 182,177 199,184 212,196 219,213 222,231 219,249 217,268 218,286 236,297 251,308",
+        underside:"510,408 403,407 369,394 343,377 305,375 261,366 222,356 201,347 187,335 177,315 164,292 150,271 141,251 135,230 130,217"
+    },
+    haruki: {
+        sharedStart:"256,311",
+        shoulder:"133,222 144,207 159,197 175,190 190,192 207,202 219,220 224,235 226,251 239,275 250,297",
+        underside:"525,431 414,432 370,419 340,398 291,393 249,379 230,367 222,359 214,349 205,339 196,329 185,319 176,309 168,298 162,287 157,276 153,267 145,257 140,250 136,241 133,232"
+    },
+    masato: {
+        sharedStart:"282,313",
+        shoulder:"127,206 160,184 192,182 219,197 236,215 247,244 257,272 259,297",
+        underside:"517,423 405,424 368,414 340,398 294,389 243,387 217,370 196,349 178,326 165,296 155,270 140,256 116,249"
+    },
+    yuki: {
+        sharedStart:"202,305",
+        shoulder:"111,203 135,191 159,189 180,201 191,223 189,239 185,259 192,280",
+        underside:"453,410 343,411 307,398 283,379 241,373 201,360 175,345 156,321 137,290 128,268 117,250 104,244 93,238"
+    },
+    madoka: {
+        sharedStart:"231,310",
+        shoulder:"124,188 140,185 157,187 174,197 184,212 190,231 191,248 199,267 207,286 214,299 221,306",
+        underside:"420,391 346,388 320,378 294,366 250,359 218,351 193,339 182,322 169,300 155,279 143,260 135,260 126,244 119,225 120,205"
+    },
+    hibiki: {
+        sharedStart:"335,303",
+        shoulder:"121,196 142,172 166,156 192,149 217,149 238,154 254,163 264,187 269,211 264,229 271,244 278,263 282,270 299,279 318,291",
+        underside:"598,417 461,418 421,405 391,390 379,379 353,367 316,362 280,359 251,348 222,331 202,313 185,296 175,271 169,248 157,235 140,223 117,218"
+    },
+    "yuki-tanaka": {
+        sharedStart:"230,287",
+        shoulder:"133,194 146,190 162,188 179,192 190,200 201,214 207,232 210,245 217,260 224,276",
+        underside:"439,394 375,395 340,386 318,374 288,362 254,357 226,350 207,339 191,323 178,303 164,280 158,262 147,266 136,253 130,235 128,217"
+    },
+    kotaro: {
+        sharedStart:"231,312",
+        shoulder:"137,235 158,229 180,232 198,245 208,263 215,283 223,300",
+        underside:"514,452 419,451 387,439 364,416 311,404 254,388 218,373 198,350 176,319 163,288 147,274 130,265"
+    },
+    mirai: {
+        sharedStart:"250,317",
+        shoulder:"146,216 171,203 198,206 221,224 228,247 232,268 236,286 246,305",
+        underside:"516,424 408,424 369,407 344,396 273,387 228,373 203,354 176,318 164,292 148,283 139,267 135,241"
+    },
+    akari: {
+        sharedStart:"223,291",
+        shoulder:"135,211 155,200 179,215 199,238 207,260 214,278",
+        underside:"437,406 354,405 319,390 294,376 244,364 198,345 185,319 171,297 162,277 150,268 141,249 135,230"
+    }
+};
+
+// 立ち絵の座標に合わせた、閉じた目と食いしばった口の位置。
+const strainImage = new Image();
+strainImage.src = "assets/strain.png";
+strainImage.addEventListener("load", () => {
+    for(const canvas of document.querySelectorAll(".ringFighterExpression")){
+        if(canvas.dataset.sprite) drawRingPainedFace(canvas, canvas.dataset.sprite, ringArmOutlines[canvas.dataset.sprite].width);
+    }
+});
+
+// 原画上の基準点と、表情シートの各コマ（320×300換算）で顔の内側を囲む範囲。
+const ringPainedFaces = {
+    "rikuto": {cell:0, eye:[248,111], clip:"M113 116L178 47L202 33L243 61L248 111L244 154L258 185L235 234L195 248L122 186Z"},
+    "natsuki": {cell:1, far:[246,128,14,27,251,112,13,43,"M255 114L264 111L260 154L254 148Z"], eye:[226,129], clip:"M144 105L181 59L247 39L256 91L244 109L246 149L262 179L241 229L204 238L145 178Z"},
+    "aki": {cell:2, far:[230,129,30,30,241,109,25,52,"M245 121L266 109L258 161L242 152Z"], eye:[280,112], clip:"M114 90L146 29L233 20L247 75L241 114L234 155L255 181L234 234L190 242L122 162Z"},
+    "haruki": {cell:3, eye:[306,127], clip:"M133 77L158 60L177 59L206 65L236 88L231 143L249 181L229 230L169 241L119 164Z"},
+    "masato": {cell:4, far:[236,121,26,28,240,113,20,36,"M243 121L260 113L254 149L239 144Z"], eye:[301,118], clip:"M116 85L168 34L230 56L243 109L236 145L219 156L216 182L242 203L233 239L136 232Z"},
+    "yuki": {cell:5, eye:[253,116], clip:"M121 96L173 53L202 35L238 72L246 100L234 146L246 187L220 226L166 236L114 153Z"},
+    "madoka": {cell:6, far:[248,131,16,27,248,111,18,44,"M253 122L266 113L260 153L250 152Z"], eye:[217,113], clip:"M146 92L184 55L248 28L254 85L247 108L249 159L256 184L229 229L179 235L136 173Z"},
+    "hibiki": {cell:7, eye:[344,94], clip:"M106 99L151 44L216 43L241 89L232 142L248 185L242 237L157 244L106 164Z"},
+    "yuki-tanaka": {cell:8, eye:[241,111], clip:"M135 102L184 52L255 32L254 92L245 117L243 159L258 184L232 233L165 235L131 162Z"},
+    "kotaro": {cell:9, eye:[280,161], clip:"M130 76L166 38L233 26L246 101L243 150L254 184L235 233L153 245L124 149Z"},
+    "mirai": {cell:10, far:[253,136,33,31,269,108,27,57,"M272 116L296 109L285 166L270 157Z"], eye:[264,123], clip:"M118 95L155 28L257 21L266 93L265 110L253 159L279 182L255 240L188 248L130 161Z"},
+    "akari": {cell:11, eye:[242,119], clip:"M139 94L186 63L212 54L251 89L248 151L261 181L241 229L172 236L132 160Z"}
+};
+
+let gameActive = false;
+let battleFinished = false;
+let battleStartedAt = 0;
+let lastGaugeTime = -Infinity;
+let autoEnabled = false;
+function updateEnemyOptions(){
+    const playerIndex = Number(playerSelect.value);
+    const previous = enemySelect.value;
+    enemySelect.innerHTML = "";
+    characters.forEach((c,i)=>{
+        if(i === playerIndex) return;
+        const option = document.createElement("option");
+        option.value = i;
+        option.textContent = c.name;
+        enemySelect.appendChild(option);
+    });
+    if(enemySelect.options.length > 0){
+        enemySelect.value = previous && Number(previous) !== playerIndex ? previous : enemySelect.options[0].value;
+    }
+}
+
+characters.forEach((c,i)=>{
+    const option = document.createElement("option");
+    option.value = i;
+    option.textContent = c.name;
+    playerSelect.appendChild(option);
+});
+
+playerSelect.addEventListener("change", () => {
+    updateEnemyOptions();
+    prepareBattle();
+});
+enemySelect.addEventListener("change", prepareBattle);
+
+function levelDescription(level){
+    const percent = aiRandomRates[level] * 100;
+    return Number(level) === 1
+        ? "AI推奨技以外の3技から50%・全4技から50%"
+        : "AI判断 " + (100 - percent) + "%・全4技からランダム " + percent + "%";
+}
+
+function setupLevel(id, fighter){
+    const select = document.getElementById(id);
+    for(const level of Object.keys(aiRandomRates)){
+        const option = new Option("AI Lv." + level, level);
+        option.title = levelDescription(level);
+        select.add(option);
+    }
+    select.value = "3";
+    function updateTitle(){
+        select.title = select.getAttribute("aria-label") + "・" + levelDescription(select.value);
+    }
+    updateTitle();
+    select.addEventListener("change", () => {
+        fighter().aiLevel = Number(select.value);
+        updateTitle();
+    });
+    return select;
+}
+const playerLevel = setupLevel("playerLevel", () => left);
+const enemyLevel = setupLevel("enemyLevel", () => right);
+
+updateEnemyOptions();
+prepareBattle();
+
+function resetFighters(){
+    playerHP = player.maxHP;
+    enemyHP = enemy.maxHP;
+
+    position = 0;
+    swapCount = 0;
+    left = createFighter(player);
+    right = createFighter(enemy);
+    queuedTech = null;
+    losingSide = "";
+    lastPositionChangeTech = null;
+}
+
+function prepareBattle(){
+    lastGaugeTime = -Infinity;
+    gameActive = false;
+    battleFinished = false;
+    autoEnabled = false;
+    autoBtn.textContent = "観戦";
+    techButtons.forEach(btn => btn.disabled = false);
+    for(const id of ["player", "enemy"]){
+        document.getElementById(id+"Action").textContent = "";
+        document.getElementById(id+"Cooldown").value = 0;
+    }
+    player = characters[playerSelect.value];
+    enemy = characters[enemySelect.value];
+    if(enemy.name === player.name){
+        const available = characters.filter((c) => c.name !== player.name);
+        enemy = available[Math.floor(Math.random() * available.length)];
+        enemySelect.value = characters.indexOf(enemy);
+    }
+
+    cancelAnimationFrame(frameId);
+    loadMatchup();
+    resetFighters();
+
+    updateEffects();
+
+    updateStatus();
+    updateHP();
+    setRingFighters(player, enemy);
+    updateRing(0, true);
+
+    battleLog.replaceChildren();
+    result.replaceChildren();
+}
+
+function startBattle(firstTech){
+    if(battleFinished) return;
+    left.aiLevel = Number(playerLevel.value);
+    right.aiLevel = Number(enemyLevel.value);
+    queuedTech = firstTech;
+    autoEnabled = !firstTech;
+    gameActive = true;
+    techButtons.forEach(btn => btn.disabled = autoEnabled);
+    autoBtn.textContent = "対戦中止";
+    battleTime = performance.now();
+    battleStartedAt = battleTime;
+    startReadyAttacks();
+    if(!gameActive) return;
+    renderBattle();
+    frameId = requestAnimationFrame(battleFrame);
+}
+
+function renderBattle(winner){
+    const location = worldPosition();
+    updateRing(location, false, winner);
+    // ゲージと文字は最大30Hz。判定・カメラ・力士の動きは毎フレーム更新する。
+    if(!winner && battleTime - lastGaugeTime < 1000 / 30) return;
+    lastGaugeTime = battleTime;
+    updateEffects();
+    updateHP();
+    for(const [id, side] of [["player", left], ["enemy", right]]){
+        const remaining = gameActive && side.tech ? (side.end - battleTime) : 0;
+        const action = side.tech || (side.end !== Infinity ? "休息" : "");
+        const next = side === left && queuedTech ? " → " + queuedTech : "";
+        setText(document.getElementById(id+"Action"), gameActive ? action + next : "");
+        document.getElementById(id+"Cooldown").value = remaining ? remaining / side.duration : 0;
+    }
+}
+
+function battleFrame(){
+    advanceBattle(performance.now());
+    if(!gameActive) return;
+    renderBattle();
+    frameId = requestAnimationFrame(battleFrame);
+}
+
+function inputTech(tech){
+    if(!gameActive){
+        startBattle(tech);
+        return;
+    }
+    if(autoEnabled) return;
+    advanceBattle(performance.now());
+    if(!gameActive) return;
+    queuedTech = tech;
+    startReadyAttacks();
+    if(!gameActive) return;
+    renderBattle();
+}
+
+function finishBattle(winner){
+    const method = document.createElement("small");
+    const names = {投げ:"上手投げ", はたき:"はたき込み"};
+    method.textContent = "決まり手：" + (names[winner.method] ?? winner.method);
+    result.replaceChildren(winner.winner === player.name ? "勝利" : "敗北", method);
+    gameActive = false;
+    battleFinished = true;
+    autoBtn.textContent = "もう一丁";
+    techButtons.forEach(btn => btn.disabled = true);
+    cancelAnimationFrame(frameId);
+    renderBattle(winner);
+}
+
+function totalRating(ch){
+    return Math.floor(ch.maxHP / 5) + ch.power + ch.technique + ch.speed + ch.stamina + ch.weight;
+}
+
+function statVisual(ch){
+    const axes = [
+        ["HP",ch.maxHP,500], ["馬力",ch.power,100], ["技術",ch.technique,100],
+        ["速度",ch.speed,100], ["体格",ch.weight,100], ["持久力",ch.stamina,100]
+    ];
+    const point = (i, fraction) => {
+        const angle = i * Math.PI / 3;
+        return [180 + 93 * fraction * Math.sin(angle), 142 - 93 * fraction * Math.cos(angle)];
+    };
+    const vertices = axes.map(([,value,max],i) => point(i,value/max));
+    const grid = [1,.8,.6,.4,.2].map(r =>
+        `<polygon points="${axes.map((_,i)=>point(i,r)).join(" ")}" />`).join("");
+    const spokes = axes.map((_,i)=>`M180 142 L${point(i,1)}`).join(" ");
+    const dots = vertices.map(([x,y]) =>
+        `<circle cx="${x}" cy="${y}" r="3.6" />`).join("");
+    const labels = [[180,17],[306,88],[306,183],[180,255],[54,183],[54,88]];
+    const values = axes.map(([name,value],i)=>{
+        const [x,y] = labels[i];
+        return `<text x="${x}" y="${y}">${name}<tspan x="${x}" dy="20">${value}</tspan></text>`;
+    }).join("");
+    const summary = axes.map(([name,value])=>name+" "+value).join("、");
+    return `
+        <div class="standing"><img src="assets/${ch.sprite}-standing.png" alt="${ch.name}の立ち絵" draggable="false"></div>
+        <svg class="radar" viewBox="0 0 360 284" role="img" aria-label="${ch.name}の能力　${summary}">
+            <g fill="none" stroke="#ffffff38">${grid}<path d="${spokes}"/></g>
+            <polygon points="${vertices.join(" ")}" fill="var(--accent)" fill-opacity=".24"
+                stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+            <g fill="var(--accent)" stroke="#171925" stroke-width="1.2">${dots}</g>
+            ${values}
+        </svg>`;
+}
+
+function updateStatus(){
+    for(const [select, fighter] of [[playerSelect, player], [enemySelect, enemy]]){
+        const card = select.closest(".statCard");
+        card.querySelector(".specialty strong").textContent = fighter.favorite;
+        card.querySelector(".rating b").textContent = totalRating(fighter);
+        card.querySelector(".statVisual").innerHTML = statVisual(fighter);
+    }
+}
+
+function updateEffects(){
+    for(const [id, side] of [["player", left], ["enemy", right]]){
+        const meter = document.getElementById(id+"Fatigue");
+        const floor = fatigueFloor(side);
+        meter.style.setProperty("--floor", floor + "%");
+        meter.style.setProperty("--total", side.fatigue + "%");
+        meter.setAttribute("aria-valuenow", Math.round(side.fatigue));
+    }
+}
+
+function setText(node, value){
+    if(node.textContent !== value) node.textContent = value;
+}
+
+function updateHP(){
+    for(const [id, fighter, hp] of [["player", player, playerHP], ["enemy", enemy, enemyHP]]){
+        document.getElementById(id+"HPBar").style.width = (100 * hp / fighter.maxHP).toFixed(2) + "%";
+        setText(document.getElementById(id+"HPText"), Math.ceil(hp) + "/" + fighter.maxHP);
+        setText(document.getElementById(id+"Name"), fighter.name);
+    }
+}
+
+function setRingFighters(leftFighter, rightFighter){
+    for(const [layers, fighter] of [[ringPlayerLayers, leftFighter], [ringEnemyLayers, rightFighter]]){
+        const [body, farArm, expression, nearArm, shadow] = layers;
+        const {width, crownY} = ringArmOutlines[fighter.sprite];
+        shadow.style.aspectRatio = `${width} / ${ringSpriteHeight}`;
+        // 画像全体の高さを、頭頂から足元までの長さが身長比になるよう補正する。
+        const scale = (fighter.heightCm / 159) * (ringSpriteHeight / (ringSpriteHeight - crownY));
+        const masks = getRingLayerMasks(fighter.sprite);
+        for(const [image, mask] of [[body, masks.body], [farArm, masks.farArm], [nearArm, masks.nearArm]]){
+            image.style.maskImage = mask;
+            image.src = `assets/${fighter.sprite}-profile.png`;
+        }
+        for(const layer of layers){
+            layer.style.setProperty("--fighter-scale", scale);
+            layer.style.setProperty("--sprite-ratio", width / ringSpriteHeight);
+            layer.style.setProperty("--fighter-center-offset", fighter.openingOffset ?? 0);
+        }
+        drawRingPainedFace(expression, fighter.sprite, width);
+    }
+    ringPair.setAttribute("aria-label", `${leftFighter.name}と${rightFighter.name}が土俵で組み合う`);
+}
+
+function getRingLayerMasks(sprite){
+    if(ringLayerMasks.has(sprite)) return ringLayerMasks.get(sprite);
+
+    const {width, points} = ringArmOutlines[sprite];
+    const {sharedStart, shoulder, underside} = ringNearArmOutlines[sprite];
+    const farOutline = points.trim().split(/\s+/);
+    const shoulderPoints = shoulder.split(" ");
+    const undersidePoints = underside.split(" ");
+    const sharedIndex = farOutline.indexOf(sharedStart);
+    const nearOutline = [...shoulderPoints, ...farOutline.slice(sharedIndex, -1), ...undersidePoints];
+    // 指先を囲う外枠と前腕の外縁を外し、元の絵を分割する線だけを通す。
+    const bodyCut = farOutline.slice(1, sharedIndex + 1);
+    const nearCuts = [
+        farOutline.slice(sharedIndex, -2),
+        [...shoulderPoints, sharedStart],
+        [...undersidePoints.slice(5), shoulderPoints[0]]
+    ];
+    const bothArms = [
+        ...farOutline.slice(0, sharedIndex + 1),
+        ...shoulderPoints.reverse(),
+        ...undersidePoints.reverse(),
+        ...farOutline.slice(-2)
+    ];
+
+    const height = ringSpriteHeight;
+    const mask = document.createElement("canvas");
+    mask.width = width;
+    mask.height = height;
+    const ctx = mask.getContext("2d");
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    function render(outline, cuts = [], cutout = false){
+        ctx.clearRect(0, 0, width, height);
+        const shape = new Path2D(`M${outline.join("L")}Z`);
+        if(cutout) shape.rect(0, 0, width, height);
+        ctx.fill(shape, "evenodd");
+        for(const line of cuts){
+            ctx.stroke(new Path2D(`M${line.join("L")}`));
+        }
+        return `url("${mask.toDataURL()}")`;
+    }
+
+    // 重なりの手前にあるレイヤーだけを切り口から1px延ばす。
+    const masks = {
+        body:render(bothArms, [bodyCut], true),
+        farArm:render(farOutline),
+        nearArm:render(nearOutline, nearCuts)
+    };
+    ringLayerMasks.set(sprite, masks);
+    return masks;
+}
+
+function drawRingPainedFace(canvas, sprite, width){
+    canvas.width = width * 2;
+    canvas.height = ringSpriteHeight * 2;
+    canvas.dataset.sprite = sprite;
+    if(!strainImage.naturalWidth) return;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    const {cell, eye:[x,y], clip, far} = ringPainedFaces[sprite];
+    const w = strainImage.naturalWidth / 4;
+    const h = strainImage.naturalHeight / 3;
+    ctx.scale(2, 2);
+    ctx.translate(x - 60, y - 50);
+    ctx.scale(.4, .4);
+    ctx.save();
+    ctx.clip(new Path2D(clip));
+    ctx.drawImage(strainImage, cell % 4 * w, Math.floor(cell / 4) * h, w, h, 0, 0, 320, 300);
+    ctx.restore();
+    // 鼻の向こう側に見える目は、キャラごとの輪郭に合わせて別に配置する。
+    if(far){
+        const [sx,sy,sw,sh,dx,dy,dw,dh,path] = far;
+        ctx.clip(new Path2D(path));
+        ctx.drawImage(strainImage, (cell % 4 + sx / 320) * w, (Math.floor(cell / 4) + sy / 300) * h,
+            sw * w / 320, sh * h / 300, dx, dy, dw, dh);
+    }
+}
+
+function breathScale(seconds, stamina){
+    // 持久力が高いほど毎秒0.5回から1.25回までの加速に時間をかける。
+    const rampDuration = 20 + stamina / 10;
+    const ramp = Math.min(seconds, rampDuration);
+    const cycles = ramp * (0.5 + 0.75 * ramp / (2 * rampDuration)) + (seconds - ramp) * 1.25;
+    return 1 + 0.005 * (1 - Math.cos(2 * Math.PI * cycles));
+}
+
+function updateCamera(target, reset, finishing){
+    const now = performance.now();
+    // 表示だけを時定数55msで追従させ、フレームレートによる差を抑える。
+    const decay = reset || reducedMotion.matches ? 0 : Math.exp(-(now - cameraTime) / 55);
+    cameraTime = now;
+    cameraPosition = target + (cameraPosition - target) * decay;
+    if(Math.abs(cameraPosition - target) < .01) cameraPosition = target;
+    scenery.style.setProperty("--camera-offset", -cameraPosition / ringRadius);
+
+    // 決着後は対戦ループが止まるため、カメラだけ最終位置まで動かす。
+    if(reset) cancelAnimationFrame(cameraFinishFrame);
+    if(finishing && cameraPosition !== target){
+        cameraFinishFrame = requestAnimationFrame(() => updateCamera(target, false, true));
+    }
+}
+
+function updateStance(prefix, side, tech, playing){
+    const forward = tech === "寄り" || tech === "押し";
+    // 発動直後だけ元の間合いに引き、次の技を待たずに戻る。
+    const retreat = playing && isDefenseTech(tech) && battleTime - (side.end - side.duration) < 240;
+    ringPair.classList.toggle(prefix + "Approaching", forward);
+    ringPair.classList.toggle(prefix + "Retreat", retreat);
+    ringPair.classList.toggle(prefix + "Close", playing && !forward && !retreat);
+}
+
+// 対戦の時計とは独立に、中央ですれ違うフレームで左右を反転する。
+
+function drawCrossing(reset){
+    if(reset){
+        cancelAnimationFrame(crossingFrame);
+        shownSwaps = 0;
+        crossingStart = null;
+    }
+    if(reducedMotion.matches) shownSwaps = swapCount;
+    const crossing = shownSwaps < swapCount;
+    let reversed = shownSwaps % 2 === 1;
+    if(crossing){
+        const now = performance.now();
+        crossingStart ??= now;
+        const t = Math.min(1,(now-crossingStart)/360);
+        const arc = Math.sin(Math.PI*t);
+        ringPair.style.setProperty("--cross",1-Math.abs(Math.cos(Math.PI*t)));
+        ringPair.style.setProperty("--depth-arc",arc);
+        if(t >= .5) reversed = !reversed;
+        if(t === 1){
+            shownSwaps++;
+            crossingStart = null;
+        }
+    }
+    ringPair.classList.toggle("crossing",shownSwaps < swapCount);
+    ringPair.classList.toggle("reversed",reversed);
+    return shownSwaps < swapCount;
+}
+
+function updateRing(ringPosition, reset, winner){
+    const seconds = gameActive && !reset ? (battleTime - battleStartedAt) / 1000 : 0;
+    // 呼吸は対象レイヤーの合成倍率だけを変え、継承スタイルの再計算を避ける。
+    for(const [layers, fighter] of [[ringPlayerLayers, player], [ringEnemyLayers, enemy]]){
+        const scale = seconds ? "1 " + breathScale(seconds, fighter.stamina).toFixed(4) : "";
+        for(const layer of layers) layer.style.scale = scale;
+    }
+    ringPair.classList.toggle("ringReset", reset);
+    updateStance("ringPlayer", left, left.tech, !reset && !winner);
+    updateStance("ringEnemy", right, right.tech, !reset && !winner);
+    const fellForward = isDefenseTech(winner?.method);
+    // 決着時はすれ違いを打ち切り、直前に表示していた向きで倒す。
+    if(fellForward){
+        cancelAnimationFrame(crossingFrame);
+        crossingStart = null;
+        ringPair.classList.remove("crossing");
+    }
+    const crossing = !fellForward && drawCrossing(reset);
+    if(winner && crossing){
+        crossingFrame = requestAnimationFrame(() => updateRing(ringPosition, false, winner));
+        return;
+    }
+    const ringOut = winner?.ringOut ?? "";
+    if(ringPair.dataset.ringOut !== ringOut) ringPair.dataset.ringOut = ringOut;
+    if(ringPair.dataset.losingSide !== losingSide) ringPair.dataset.losingSide = losingSide;
+    const fallenSide = fellForward ? losingSide : "";
+    if(ringPair.dataset.fallenSide !== fallenSide) ringPair.dataset.fallenSide = fallenSide;
+    setText(distanceValue, String(Math.max(0, Math.ceil(ringRadius - Math.abs(ringPosition)))));
+    updateCamera(ringPosition, reset, !!winner);
+    if(!reset && !winner) return;
+    const outsideFighter = {player, enemy}[ringOut];
+    if(outsideFighter){
+        ringPair.setAttribute("aria-label", `${outsideFighter.name}が土俵の外に出る`);
+    }
+}
+
+function addLog(text){
+    const row = document.createElement("div");
+    row.textContent = text;
+    battleLog.prepend(row);
+    if(battleLog.childElementCount > 100) battleLog.lastElementChild.remove();
+}
+
+techButtons.forEach(btn => {
+    btn.addEventListener("click", () => inputTech(btn.dataset.tech));
+});
+
+autoBtn.addEventListener("click", () => {
+    if(gameActive || battleFinished) prepareBattle();
+    else startBattle(null);
+});
+
+</script>
+
+</body>
+</html>
