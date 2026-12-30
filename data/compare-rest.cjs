@@ -89,7 +89,7 @@ function formatAI(data){
 }
 
 function progressValue(){
-    return positionValue(position) + hpValue(playerHP,player) - hpValue(enemyHP,enemy);
+    return positionValue(position) + left.edge - right.edge + hpValue(playerHP,player) - hpValue(enemyHP,enemy);
 }
 
 function recordOutcome(side, finished){

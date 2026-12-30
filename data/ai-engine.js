@@ -24,7 +24,7 @@ function contextKey(side, opponent){
 
 // 中央付近の位置は取り戻しやすく、俵に近づくほど1点の重みが増す。
 function positionValue(x){
-    return x * (.35 + .65 * (x / 200) ** 2);
+    return x * (.35 + .65 * (x / ringRadius) ** 2);
 }
 
 function hpValue(hp, ch){
@@ -45,15 +45,17 @@ function intervalValue(diff, candidate, other, ms, state){
     const strength = Math.abs(diff);
     const distance = movementFor(strength, move.tech);
     const damage = damageFor(strength, move.tech);
-    const room = 200 - sign * state.x;
-    const fraction = Math.min(ms / move.duration, distance ? room / distance : Infinity);
+    const room = ringRadius - sign * state.x;
+    const edge = ahead ? state.foeEdge : state.selfEdge;
+    const fraction = Math.min(ms / move.duration, distance ? (room + edge) / distance : Infinity);
     const lost = Math.min(hp, damage * fraction);
     const shift = Math.min(room, distance * fraction);
     const justStarted = ahead ? state.selfStarts : state.foeStarts;
-    const finish = shift >= room - 1e-9 || (isDefenseTech(move.tech) && hp <= 0 && justStarted);
+    const spent = Math.max(0, distance * fraction - room);
+    const finish = spent >= edge - 1e-9 || (isDefenseTech(move.tech) && hp <= 0 && justStarted);
     const nextX = !finish && canSwap(move,strength) ? -state.x : state.x + sign * shift;
     return positionValue(nextX) - positionValue(state.x)
-        + sign * (hpValue(lost, target) + (finish ? finishValue : 0));
+        + sign * (spent + hpValue(lost, target) + (finish ? finishValue : 0));
 }
 
 // 未公開の乱数は参照しない。独立な一様乱数の差の平均・分散を3点で近似する。
@@ -81,7 +83,7 @@ function chooseCpuTech(side, opponent, hp, opponentHP, model = memory, randomRat
     if(randomRate > 0 && Math.random() < randomRate){
         return techList[Math.floor(Math.random() * techList.length)];
     }
-    const state = {self:side.ch, foe:opponent.ch, hp, enemyHP:opponentHP,
+    const state = {self:side.ch, foe:opponent.ch, selfEdge:side.edge, foeEdge:opponent.edge, hp, enemyHP:opponentHP,
         x:side === left ? position : -position};
     const duration = side.baseDuration * cooldownFactor(side);
     const visible = opponent.count > 0 && opponent.end > battleTime;
@@ -179,11 +181,13 @@ function timedRest(side, opponent, limit, policy, model = memory, explore = fals
         const shift = (move ? movementFor(threat,move.tech)*fraction : 0) + riskX*unseen*.5;
         const maxDamage = (move ? damageFor(worst,move.tech)*fraction : 0) + riskHP*unseen;
         const maxShift = (move ? movementFor(worst,move.tech)*fraction : 0) + riskX*unseen;
-        if(x-maxShift <= -200 || (hp>0 && maxDamage>=hp)) return;
+        if(x-maxShift <= -ringRadius-side.edge || (hp>0 && maxDamage>=hp)) return;
         const after = Math.max(fatigueFloor(side),side.fatigue-ms*fatigueRecoveryPerSecond/1000);
         const next = side.baseDuration*cooldownFactor(side,after);
         const delay = Math.max(0,ms+next-duration);
-        const cost = hpValue(Math.min(hp,damage),side.ch)+positionValue(x)-positionValue(x-shift);
+        const spent = Math.max(0, shift - (ringRadius + x));
+        const cost = hpValue(Math.min(hp,damage),side.ch) + spent
+            + positionValue(x) - positionValue(Math.max(-ringRadius,x-shift));
         const gain = bonus - cost - fatigueCostValue(side,after) - 15*delay/duration;
         if(!best || gain > best.gain) best = {ms,gain};
     }
