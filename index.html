@@ -121,7 +121,7 @@ body:has(#arena.expanded){overflow:hidden}
     /* 旧画面の最大幅998px、力士150px、左右の俵までの余白141pxを基準にする */
     --scene-width:calc(var(--fighter-unit) * 998 / 150);
     --dohyo-width:calc(var(--fighter-unit) * 716 / 150);
-    --camera-range:calc(var(--dohyo-width) / 2 - var(--fighter-unit) * .65);
+    --camera-range:calc((var(--dohyo-width) / 2 - var(--fighter-unit) * .65) * 1.06);
     position:relative;
     overflow:hidden;
     isolation:isolate;
@@ -137,7 +137,8 @@ body:has(#arena.expanded){overflow:hidden}
     top:0;
     left:50%;
     height:100%;
-    width:var(--scene-width);
+    /* 俵際まで移動しても背景の端が見えない幅を確保する */
+    width:max(var(--scene-width), calc(100% + 2 * var(--camera-range) + 2px));
     transform:translateX(calc(-50% + var(--camera-x)));
     background:url("assets/dojo.png") center bottom / cover no-repeat;
 }
@@ -414,7 +415,13 @@ body:has(#arena.expanded){overflow:hidden}
 .hud header{line-height:1.35;white-space:nowrap}
 .hud header span{direction:ltr;font-size:.85em;color:#ffe1a2}
 .gauge{font-size:.8em;line-height:1.15;margin-top:.35cqi}
-.gauge b{width:2.2em}
+.gauge b{width:2.2em;white-space:nowrap}
+.gaugePair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2cqi}
+.gaugePair .gauge{min-width:0;gap:.45cqi}
+.edgeGauge{color:#ffe1a2}
+.gauge.edgeGauge progress::-webkit-progress-value{background:#edb94f}
+.gauge.edgeGauge progress::-moz-progress-bar{background:#edb94f}
+.edgeGauge span{min-width:2em;text-align:center}
 .gauge i,.gauge progress{
     flex:1;
     min-width:0;
@@ -631,14 +638,20 @@ body:has(#arena.expanded){overflow:hidden}
             <header><strong id="playerName"></strong><span id="playerAction"></span></header>
             <div class="gauge"><b>体力</b><i class="hpOuter"><span class="hpInner" id="playerHPBar"></span></i><span dir="ltr" id="playerHPText"></span></div>
             <div class="gauge"><b>CT</b><progress id="playerCooldown" aria-label="クールタイム" max="1" value="0"></progress></div>
-            <div class="gauge"><b>疲労</b><i class="fatigueMeter" id="playerFatigue" role="meter" aria-label="疲労"></i></div>
+            <div class="gaugePair">
+                <div class="gauge"><b>疲労</b><i class="fatigueMeter" id="playerFatigue" role="meter" aria-label="疲労"></i></div>
+                <div class="gauge edgeGauge"><b>粘り</b><progress id="playerEdge" aria-label="粘り" max="50" value="50"></progress><span dir="ltr" id="playerEdgeText">50</span></div>
+            </div>
             <select class="aiLevel" id="playerLevel" aria-label="自分のAIレベル（観戦時）"></select>
         </div>
         <div class="hud right">
             <header><strong id="enemyName"></strong><span id="enemyAction"></span></header>
             <div class="gauge"><b>体力</b><i class="hpOuter"><span class="hpInner" id="enemyHPBar"></span></i><span dir="ltr" id="enemyHPText"></span></div>
             <div class="gauge"><b>CT</b><progress id="enemyCooldown" aria-label="クールタイム" max="1" value="0"></progress></div>
-            <div class="gauge"><b>疲労</b><i class="fatigueMeter" id="enemyFatigue" role="meter" aria-label="疲労"></i></div>
+            <div class="gaugePair">
+                <div class="gauge"><b>疲労</b><i class="fatigueMeter" id="enemyFatigue" role="meter" aria-label="疲労"></i></div>
+                <div class="gauge edgeGauge"><b>粘り</b><progress id="enemyEdge" aria-label="粘り" max="50" value="50"></progress><span dir="ltr" id="enemyEdgeText">50</span></div>
+            </div>
             <select class="aiLevel" id="enemyLevel" aria-label="相手のAIレベル"></select>
         </div>
         <div id="edgeDistance"><span>あと</span><strong id="distanceValue"></strong><small>cm</small></div>
@@ -719,8 +732,8 @@ const characters = [
     openingOffset:0.04,
     maxHP:250,
     weight:61,
-    power:50,
-    technique:45,
+    power:45,
+    technique:40,
     speed:40,
     stamina:30,
     favorite:"寄り"
@@ -733,8 +746,8 @@ const characters = [
     openingOffset:0.05,
     maxHP:380,
     weight:71,
-    power:85,
-    technique:45,
+    power:82,
+    technique:40,
     speed:45,
     stamina:60,
     favorite:"押し"
@@ -747,8 +760,8 @@ const characters = [
     openingOffset:-0.01,
     maxHP:280,
     weight:56,
-    power:50,
-    technique:90,
+    power:45,
+    technique:85,
     speed:75,
     stamina:40,
     favorite:"投げ"
@@ -789,7 +802,7 @@ const characters = [
     openingOffset:0,
     maxHP:250,
     weight:46,
-    power:56,
+    power:55,
     technique:30,
     speed:45,
     stamina:35,
@@ -800,11 +813,11 @@ const characters = [
     name:"牧野琥太郎",
     sprite:"kotaro",
     heightCm:144,
-    openingOffset:0.02,
+    openingOffset:0.04,
     maxHP:220,
     weight:38,
     power:32,
-    technique:42,
+    technique:40,
     speed:50,
     stamina:35,
     favorite:"はたき"
@@ -815,12 +828,12 @@ const characters = [
     sprite:"mirai",
     heightCm:142,
     openingOffset:0.03,
-    maxHP:250,
+    maxHP:270,
     weight:42,
-    power:40,
-    technique:40,
-    speed:35,
-    stamina:75,
+    power:42,
+    technique:32,
+    speed:36,
+    stamina:65,
     favorite:"寄り"
 },
 
@@ -860,6 +873,7 @@ let enemyHP;
 
 // position はプレイヤー有利が正。土俵上の絶対位置は左右交代で変えない。
 const ringRadius = 200;
+const edgeCapacity = 50;
 let position = 0, swapCount = 0;
 function worldPosition(){
     return swapCount % 2 ? -position : position;
@@ -882,7 +896,7 @@ function isDefenseTech(tech){
 }
 
 const fatigueRecoveryPerSecond = 100;
-const restAttackFactor = .75;
+const restAttackFactor = 2 / 3;
 const cooldownJitterMs = 200;
 const fatigueCost = {押し:6, 寄り:6, 投げ:10, はたき:10};
 
@@ -930,7 +944,7 @@ function createFighter(ch){
     // 速度50の1秒と従来の基本時間の平均を取る。
     return {ch, baseDuration:(1000 + 50000 / ch.speed) / 2, count:0,
         history:Object.fromEntries(techList.map(tech => [tech, 0])),
-        tech:null, end:Infinity, fatigue:0};
+        tech:null, end:Infinity, fatigue:0, edge:edgeCapacity};
 }
 
 // 攻撃値と所要時間は発動直前の疲労で決定。技の消耗は次の選択から効く。
@@ -1034,15 +1048,21 @@ function advanceBattle(now){
             const hp = diff > 0 ? enemyHP : playerHP;
             // HPが尽きた瞬間で区切り、残り時間は補正後の攻撃値で再計算する。
             const toZero = hp > 0 ? hp / fullDamage : Infinity;
-            const toEdge = distance ? (ringRadius - Math.sign(diff) * position) / distance : Infinity;
+            const defender = diff > 0 ? right : left;
+            const room = ringRadius - Math.sign(diff) * position;
+            const toRingOut = distance ? (room + defender.edge) / distance : Infinity;
             const interval = (until - battleTime) / side.duration;
-            const fraction = Math.min(interval, toZero, toEdge);
+            const fraction = Math.min(interval, toZero, toRingOut);
             battleTime = fraction === interval ? until : battleTime + fraction * side.duration;
             const damage = fullDamage * fraction;
             if(diff > 0) enemyHP = remainingHP(enemyHP, damage);
             else playerHP = remainingHP(playerHP, damage);
             if(distance){
-                position += Math.sign(diff) * distance * fraction;
+                // 俵までは位置を動かし、超過した距離だけ本人のゲージから引く。
+                const push = distance * fraction;
+                position += Math.sign(diff) * Math.min(room, push);
+                defender.edge -= Math.max(0, push - room);
+                if(defender.edge < 1e-9) defender.edge = 0;
                 if(Math.abs(position) >= ringRadius - 1e-9) position = Math.sign(position) * ringRadius;
                 lastPositionChangeTech = side.tech;
             }
@@ -1066,8 +1086,8 @@ function advanceBattle(now){
 }
 
 function checkWinner(){
-    if(Math.abs(position) < ringRadius) return null;
-    const playerWon = position > 0;
+    if(left.edge > 0 && right.edge > 0) return null;
+    const playerWon = right.edge === 0;
     return {
         winner: playerWon ? player.name : enemy.name,
         method: lastPositionChangeTech === "寄り" ? "寄り切り" : "押し出し",
@@ -1521,6 +1541,8 @@ function updateStatus(){
 
 function updateEffects(){
     for(const [id, side] of [["player", left], ["enemy", right]]){
+        document.getElementById(id+"Edge").value = side.edge;
+        setText(document.getElementById(id+"EdgeText"), String(Math.ceil(side.edge)));
         const meter = document.getElementById(id+"Fatigue");
         const floor = fatigueFloor(side);
         meter.style.setProperty("--floor", floor + "%");
